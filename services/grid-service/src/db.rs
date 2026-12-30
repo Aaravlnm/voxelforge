@@ -7,7 +7,7 @@ pub async fn create_pool() -> Result<PgPool, sqlx::Error> {
     // Corrected env var name based on previous steps
     let database_url = env::var("GRID_DATABASE_URL")
         .expect("GRID_DATABASE_URL must be set in .env");
-    info!("Connecting to Database at {}", database_url);
+    info!("Connecting to world database");
     let pool = PgPoolOptions::new()
         .max_connections(10) // Adjust as needed
         .connect(&database_url)
