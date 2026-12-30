@@ -1,0 +1,191 @@
+syntax = "proto3";
+package user;
+import "common.proto";
+
+// The main service definition
+service UserService {
+  // === Auth ===
+  rpc Register(RegisterRequest) returns (AuthResponse);
+  rpc Login(LoginRequest) returns (AuthResponse);
+
+  // === User Data ===
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+
+  // === Card Inventory ===
+  rpc UseCard(UseCardRequest) returns (UseCardResponse);
+
+  rpc GetInitialGameState(GetInitialGameStateRequest) returns (GetInitialGameStateResponse);
+
+  // === Inventory Management ===
+  rpc MoveInventoryItem(MoveItemRequest) returns (MoveItemResponse);
+  rpc ClaimRewards(ClaimRewardsRequest) returns (ClaimRewardsResponse);
+
+  // === Shop ===
+  rpc GetCardDefinitions(GetCardDefinitionsRequest) returns (GetCardDefinitionsResponse);
+  rpc BuyCard(BuyCardRequest) returns (BuyCardResponse);
+
+  rpc UpdateUserPosition(UpdateUserPositionRequest) returns (UpdateUserPositionResponse);
+  rpc GetUserPosition(GetUserPositionRequest) returns (common.Position);
+}
+
+// --- Auth Messages ---
+message RegisterRequest {
+  string username = 1;
+  string password = 2;
+}
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+message AuthResponse {
+  string token = 1;
+  optional User user = 2;
+  optional common.Position spawn_position = 3; // CHANGED: Uses common.Position
+}
+
+// --- User Messages ---
+message User {
+  string user_id = 1;
+  string username = 2;
+  optional common.Position last_position = 3;
+}
+message GetUserRequest {
+  string user_id = 1;
+}
+message GetUserResponse {
+  optional User user = 1;
+}
+
+// --- Card Inventory Messages ---
+message CardInventoryItem {
+  string card_type_id = 1;
+  int32 quantity = 2;
+}
+
+message InventorySlot {
+  int32 slot_index = 1;
+  string card_type_id = 2;
+  int32 quantity = 3;
+}
+
+message GetInitialGameStateRequest {
+  string user_id = 1;
+}
+
+message GetInitialGameStateResponse {
+  User user = 1;
+  common.Position spawn_position = 2;
+  repeated InventorySlot inventory_slots = 3; // Replaces old inventory
+  repeated CurrencyItem currency_inventory = 4;
+  repeated UnclaimedReward unclaimed_rewards = 5;
+  common.WorldTime world_time = 6; // Adds the new world time
+}
+
+message MoveItemRequest {
+  string user_id = 1;
+  int32 from_slot = 2;
+  int32 to_slot = 3;
+}
+
+message MoveItemResponse {
+  bool success = 1;
+  // Returns only the slots that were changed (e.g., 2 slots if swapped)
+  repeated InventorySlot updated_slots = 2;
+  optional string error = 3;
+}
+
+message GetCardInventoryRequest {
+  string user_id = 1;
+}
+
+message GetUserPositionRequest {
+  string user_id = 1;
+}
+
+message GetCardInventoryResponse {
+  repeated CardInventoryItem items = 1;
+}
+
+message UseCardRequest {
+  string user_id = 1;
+  int32 slot_index = 3;
+}
+
+message UseCardResponse {
+  bool success = 1;
+  optional string error = 2;
+  optional InventorySlot updated_slot = 3;
+}
+
+// --- NEW: Currency & Reward Messages ---
+message CurrencyItem {
+  string currency_type = 1;
+  int32 amount = 2;
+}
+
+message GetCurrencyInventoryRequest {
+  string user_id = 1;
+}
+
+message GetCurrencyInventoryResponse {
+  repeated CurrencyItem currencies = 1;
+}
+
+message UnclaimedReward {
+  string reward_id = 1;
+  string currency_type = 2;
+  int32 amount = 3;
+  string created_at = 4;
+}
+
+message GetUnclaimedRewardsRequest {
+  string user_id = 1;
+}
+
+message GetUnclaimedRewardsResponse {
+  repeated UnclaimedReward rewards = 1;
+}
+
+message ClaimRewardsRequest {
+  string user_id = 1;
+}
+
+message ClaimRewardsResponse {
+  repeated CurrencyItem claimed_totals = 1;
+}
+
+// --- Shop Messages ---
+message CardDefinition {
+  string card_type_id = 1;
+  string rarity = 2;
+  optional string cost_currency_type = 3;
+  optional int32 cost_amount = 4;
+}
+
+message GetCardDefinitionsRequest {}
+
+message GetCardDefinitionsResponse {
+  repeated CardDefinition definitions = 1;
+}
+
+message BuyCardRequest {
+  string user_id = 1;
+  string card_type_id = 2;
+  int32 quantity = 3;
+}
+
+message BuyCardResponse {
+  bool success = 1;
+  optional string error = 2;
+  optional InventorySlot updated_slot = 3;
+  optional CurrencyItem updated_currency_item = 4;
+}
+
+message UpdateUserPositionRequest {
+  string user_id = 1; // In a real system, you'd get this from the auth token
+  common.Position new_position = 2;
+}
+
+message UpdateUserPositionResponse {
+  bool success = 1;
+}

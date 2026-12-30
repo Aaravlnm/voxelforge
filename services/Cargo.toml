@@ -1,0 +1,14 @@
+[workspace]
+members = [
+    "api-gateway",
+    "user-service",
+    "grid-service",
+    "proto"
+]
+
+resolver = "2"
+
+[workspace.dependencies]
+tokio = { version = "1.48.0", features = ["full"] }
+tonic = "0.14.2"
+prost = "0.14.1"

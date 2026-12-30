@@ -1,0 +1,35 @@
+
+# Rust build artifacts
+target/
+**/*.rs.bk
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies
+node_modules/
+
+# Frontend build artifacts
+.svelte-kit/
+.output/
+build/
+dist/
+.vercel/
+.netlify/
+.wrangler/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# IDE files
+.idea/
+
+# Vite temporary files
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*

@@ -1,0 +1,51 @@
+/* Global Stylesheet: "Light & Bright" */
+:root {
+    /* --- NEW LIGHT THEME --- */
+    /* This is our new light "parchment" or "stone" base */
+    --color-ui-base: #f0f2f5;
+    /* This is a slightly darker "inset" for slots */
+    --color-ui-inset: #d9dde3;
+    /* This is our high-contrast "walnut" text */
+    --color-ui-text: #2f2b28;
+    /* This is a muted border color */
+    --color-ui-border: #caced4;
+
+    /* --- ACCENTS (Unchanged, they work well) --- */
+    --color-accent-jade: #00ff9c;
+    --color-accent-magenta: #e040fb;
+    --color-accent-gold: #ffc107;
+    --color-accent-orange: #f97316;
+    --color-accent-blue: #3b82f6;
+
+    /* Feedback */
+    --color-success: #16a34a; /* A darker, legible green */
+    --color-error: #ef4444;
+
+    /* General */
+    --border-radius-small: 8px;
+    --border-radius-large: 16px;
+    --font-body: system-ui, -apple-system, sans-serif;
+}
+
+body {
+    font-family: var(--font-body);
+    /* Text color is now dark by default */
+    color: var(--color-ui-text);
+    background-color: #0a0a0f; /* Game world is still dark */
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+    font-family: var(--font-body);
+    cursor: pointer;
+    background: none;
+    border: none;
+    color: inherit;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}

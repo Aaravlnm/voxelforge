@@ -1,0 +1,35 @@
+[package]
+name = "grid-service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Our shared gRPC definitions
+proto = { path = "../proto" }
+
+# Async runtime
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+# gRPC server
+tonic = { workspace = true }
+
+# Async Redis client
+redis = { version = "0.32.7", features = ["tokio-comp", "aio"] }
+
+# Logging
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
+
+# Environment variables
+dotenvy = "0.15.7"
+
+# For handling errors
+anyhow = "1.0.100"
+
+# For serializing the world update
+serde_json = "1.0.145"
+sqlx = { version = "0.9.0-alpha.1", features = ["postgres", "macros", "runtime-tokio", "time"] }
+
+tokio-stream = "0.1.17"
+futures-core = "0.3.31"
+time = "0.3.44"

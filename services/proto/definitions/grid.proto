@@ -1,0 +1,60 @@
+syntax = "proto3";
+package grid;
+import "user.proto";
+import "common.proto"; // CHANGED: Added common.proto
+
+service GridService {
+  rpc PlaceCard(PlaceCardRequest) returns (PlaceCardResponse);
+  rpc GetWorldState(GetWorldStateRequest) returns (stream WorldUpdate);
+  rpc GetSafeSpawnPosition(GetSafeSpawnPositionRequest) returns (common.Position); // CHANGED
+
+  // Returns the current server-authoritative game time
+  rpc GetWorldClock(GetWorldClockRequest) returns (common.WorldTime);
+}
+
+// --- Messages ---
+message GetWorldStateRequest {}
+message GetWorldClockRequest {}
+// REMOVED: Position message (moved to common.proto)
+
+message GetSafeSpawnPositionRequest {
+  int32 logical_x = 1;
+  int32 logical_z = 2;
+}
+
+// REMOVED: CardType message (moved to common.proto)
+
+message PlaceCardRequest {
+  string user_id = 1;
+  common.CardType card = 2;         // CHANGED
+  common.Position logical_pos = 3; // CHANGED
+  float offset_x = 4;
+  float offset_y = 5;
+  float offset_z = 6;
+  float rotation_y = 7;
+  int32 slot_index = 8;
+}
+
+message PlaceCardSuccess {
+  string message = 1;
+  int32 cooldown_duration = 2;
+  optional user.InventorySlot updated_slot = 3; // This remains correct
+}
+
+message PlaceCardResponse {
+  bool success = 1;
+  oneof result {
+    PlaceCardSuccess success_data = 2;
+    string error = 3;
+  }
+}
+
+message WorldUpdate {
+  common.Position logical_pos = 1; // CHANGED
+  string new_element = 2;
+
+  float offset_x = 3;
+  float offset_y = 4;
+  float offset_z = 5;
+  float rotation_y = 6;
+}

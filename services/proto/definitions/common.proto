@@ -1,0 +1,22 @@
+syntax = "proto3";
+package common; // A new, shared package
+
+// MOVED from grid.proto
+// This is a foundational type used by both Grid and User services.
+message Position {
+  int32 x = 1;
+  int32 z = 2;
+  int32 y = 3;
+}
+
+// MOVED from grid.proto
+// This is a shared type definition.
+message CardType {
+  string type_name = 1;
+}
+
+message WorldTime {
+  int64 game_day = 1;
+  int32 game_hour = 2;
+  int32 game_minute = 3;
+}
