@@ -183,6 +183,20 @@ Manual smoke tests:
 4. Refresh and confirm that the placed object persists.
 5. Open a separate browser session with a different account and confirm shared world updates without refreshing.
 
+## Continuous integration
+
+GitHub Actions runs on pull requests to `main`, pushes to `main`, and manual dispatches. The [CI workflow](.github/workflows/ci.yml) builds and tests the Rust workspace against fresh PostgreSQL and Redis containers, applies the SQLx migrations, starts all three services, and runs a live API/WebSocket smoke suite. A separate job checks the Svelte/TypeScript frontend and builds it for production.
+
+The smoke suite creates disposable users, purchases a card, places a world tile, checks inventory and currency persistence, verifies a second client receives the event, and checks world snapshot replay after reconnect. It uses Node.js 24's built-in test runner and WebSocket client; no test-only npm libraries are required. WebSocket tests also require a clean close handshake. CI bounds the entire smoke-test process to 150 seconds, so a leaked connection fails promptly rather than exhausting the job timeout.
+
+With the local services already running **against a disposable database only**, run from the repository root:
+
+```sh
+node --test scripts/smoke-test.mjs
+```
+
+The suite writes test accounts and world tiles, so don't run it against production or a personal world you wish to preserve. CI tears down its isolated database and Redis containers after each backend job. Formatting and warning-free Clippy gates will be introduced when existing formatting and warning debt has been cleaned up.
+
 ## Development priorities
 
 The current baseline is intended for local development. It is not yet a production-hardened or benchmarked deployment.

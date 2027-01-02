@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Rust build, migrations and API smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      DATABASE_URL: postgres://dev:dev@localhost:5432/terraformer
+      GRID_DATABASE_URL: postgres://dev:dev@localhost:5432/terraformer
+      USER_SERVICE_URL: localhost:50051
+      GRID_SERVICE_URL: localhost:50052
+      REDIS_URL: redis://127.0.0.1:6379/
+      GRID_REDIS_URL: redis://127.0.0.1:6379/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Set up Rust and Protobuf
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          rustc --version
+          cargo --version
+          protoc --version
+      - name: Install SQLx CLI
+        run: cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features rustls,postgres
+      - name: Start disposable PostgreSQL and Redis
+        run: docker compose up -d --wait --wait-timeout 90
+      - name: Run migrations against the fresh database
+        run: |
+          sqlx migrate run
+          sqlx migrate info
+          docker compose exec -T redis redis-cli ping
+      - name: Build Rust workspace
+        working-directory: services
+        run: cargo build --workspace --locked
+      - name: Run Rust tests
+        working-directory: services
+        run: cargo test --workspace --locked
+      - name: Exercise live services and shared world
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$JWT_SECRET"
+          mkdir -p ci-logs
+          pids=()
+          cleanup() {
+            local status=$?
+            trap - EXIT
+            if (("${#pids[@]}" > 0)); then
+              kill "${pids[@]}" 2>/dev/null || true
+              wait "${pids[@]}" 2>/dev/null || true
+            fi
+            if (( status != 0 )); then
+              for log in ci-logs/*.log; do
+                echo "=== $log ==="
+                tail -n 200 "$log"
+              done
+            fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          services/target/debug/user-service >ci-logs/user-service.log 2>&1 &
+          pids+=("$!")
+          services/target/debug/grid-service >ci-logs/grid-service.log 2>&1 &
+          pids+=("$!")
+          timeout 60 bash -c 'until (echo >/dev/tcp/127.0.0.1/50051) 2>/dev/null && (echo >/dev/tcp/127.0.0.1/50052) 2>/dev/null; do sleep 1; done'
+          services/target/debug/api-gateway >ci-logs/api-gateway.log 2>&1 &
+          pids+=("$!")
+          timeout 60 bash -c 'until curl --fail --silent --max-time 2 http://127.0.0.1:8080/ >/dev/null; do sleep 1; done'
+          timeout --kill-after=10s 150s node --test scripts/smoke-test.mjs
+      - name: Stop disposable infrastructure
+        if: always()
+        run: docker compose down -v
+
+  frontend:
+    name: Frontend type check and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build

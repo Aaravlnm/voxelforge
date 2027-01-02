@@ -10,7 +10,7 @@ use axum::{
 };
 use futures_util::{sink::SinkExt, stream::StreamExt};
 use proto::grid::GetWorldStateRequest; // Keep needed proto imports
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, time::{timeout, Duration}};
 use tracing::{error, info, warn};
 use crate::auth::validate_token;
 use crate::redis_utils;
@@ -69,23 +69,14 @@ pub async fn websocket_handler( // Make pub
 }
 
 // Keep handle_socket private to this module
-async fn handle_socket(socket: WebSocket, state: AppState, user_id: String) {
+async fn handle_socket(mut socket: WebSocket, state: AppState, user_id: String) {
     info!("WebSocket connection established for user: {}", user_id);
-    let (ws_sender, mut ws_receiver) = socket.split();
     let (tx, mut rx) = mpsc::channel::<Message>(100);
 
-    // --- Task 1: WebSocket Sender ---
-    tokio::spawn(async move {
-        let mut sender = Some(ws_sender);
-        while let Some(msg) = rx.recv().await {
-            if let Some(s) = sender.as_mut() { if s.send(msg).await.is_err() { /*...*/ }}
-        }
-    });
-
-    // --- Task 2: Redis Pub/Sub to Client ---
+    // --- Redis Pub/Sub to Client ---
     let redis_client = state.redis_client.clone();
     let redis_tx = tx.clone();
-    tokio::spawn(async move {
+    let world_task = tokio::spawn(async move {
         let mut pubsub_conn = redis_client
             .get_async_pubsub()
             .await
@@ -120,7 +111,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: String) {
 
     let redis_client_time = state.redis_client.clone();
     let time_tx = tx.clone();
-    tokio::spawn(async move {
+    let time_task = tokio::spawn(async move {
         let mut pubsub_conn = redis_client_time
             .get_async_pubsub()
             .await
@@ -146,10 +137,10 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: String) {
         }
     });
 
-    // --- Task 3: Load Initial World State ---
+    // --- Load Initial World State ---
     let mut grid_client_load = state.grid_service_client.clone();
     let load_tx = tx.clone();
-    tokio::spawn(async move {
+    let snapshot_task = tokio::spawn(async move {
         info!("Requesting world state...");
         let request = tonic::Request::new(GetWorldStateRequest {});
         match grid_client_load.get_world_state(request).await {
@@ -172,10 +163,25 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: String) {
         }
     });
 
-    // --- Task 4: Client to gRPC ---
+    // Own both directions of the socket in one loop. In particular, a
+    // received close frame must be flushed before the transport is dropped.
     let grid_client_place = state.grid_service_client.clone();
     let response_tx = tx.clone();
-    while let Some(Ok(msg)) = ws_receiver.next().await {
+    let io_timeout = Duration::from_secs(5);
+    loop {
+        let msg = tokio::select! {
+            incoming = socket.recv() => match incoming {
+                Some(Ok(msg)) => msg,
+                _ => break,
+            },
+            outgoing = rx.recv() => {
+                let Some(msg) = outgoing else { break; };
+                if !matches!(timeout(io_timeout, socket.send(msg)).await, Ok(Ok(()))) {
+                    break;
+                }
+                continue;
+            }
+        };
         match msg {
             Message::Text(text) => {
                 match serde_json::from_str::<ClientMessage>(&text) {
@@ -223,9 +229,27 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: String) {
                     Err(e) => warn!("Failed to parse client message: {}", e),
                 }
             }
-            Message::Close(_) => break,
+            Message::Close(_) => {
+                // Tungstenite queues the close reply on read; flushing sends
+                // it before we drop the connection.
+                let _ = timeout(io_timeout, socket.flush()).await;
+                break;
+            }
+            Message::Ping(_) => {
+                // The protocol implementation queues the automatic pong.
+                if !matches!(timeout(io_timeout, socket.flush()).await, Ok(Ok(()))) {
+                    break;
+                }
+            }
             _ => {}
         }
     }
+
+    // Redis subscriptions can otherwise keep a channel and socket alive
+    // indefinitely after disconnect. Cancel and join connection-local tasks.
+    world_task.abort();
+    time_task.abort();
+    snapshot_task.abort();
+    let _ = tokio::join!(world_task, time_task, snapshot_task);
     info!("Closing client connection handling for user: {}", user_id);
 }
