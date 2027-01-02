@@ -66,7 +66,12 @@ function connect(token) {
         }
     });
     socket.addEventListener('error', () => { failure = new Error('WebSocket connection failed'); });
-    socket.addEventListener('close', () => { failure ??= new Error('WebSocket closed before test completed'); });
+    const closed = new Promise(resolve => {
+        socket.addEventListener('close', event => {
+            failure ??= new Error('WebSocket closed before test completed');
+            resolve(event);
+        }, { once: true });
+    });
     async function until(predicate, label, timeoutMs = 20000) {
         const deadline = Date.now() + timeoutMs;
         while (Date.now() < deadline) {
@@ -81,7 +86,26 @@ function connect(token) {
         opened: () => until(() => socket.readyState === WebSocket.OPEN, 'socket open', 10000),
         waitFor: (predicate, label) => until(() => messages.find(predicate), label),
         send: payload => socket.send(JSON.stringify(payload)),
-        close: () => socket.close(),
+        async close() {
+            // Verify the server actually finishes the close handshake, not
+            // just that the client requested it.
+            if (socket.readyState !== WebSocket.CLOSED && socket.readyState !== WebSocket.CLOSING) {
+                socket.close(1000);
+            }
+            const timer = new AbortController();
+            try {
+                const event = await Promise.race([
+                    closed,
+                    delay(5000, undefined, { signal: timer.signal }).then(() => {
+                        throw new Error('Timed out waiting for WebSocket close handshake');
+                    }),
+                ]);
+                assert.equal(event.code, 1000, 'WebSocket should close normally');
+                assert.equal(event.wasClean, true, 'WebSocket should complete its close handshake');
+            } finally {
+                timer.abort();
+            }
+        },
     };
 }
 
@@ -194,8 +218,7 @@ test('VoxelForge live-service smoke suite', { timeout: 100000 }, async t => {
             const after = await gameState(player.token);
             assert.equal(inventory(after, card), quantity - 1);
         } finally {
-            sender.close();
-            receiver.close();
+            await Promise.all([sender.close(), receiver.close()]);
         }
     });
 
@@ -208,7 +231,7 @@ test('VoxelForge live-service smoke suite', { timeout: 100000 }, async t => {
             const snapshot = await reconnected.waitFor(matchesTile, 'persisted world tile');
             assert.deepEqual(snapshot.logical_pos, position);
         } finally {
-            reconnected.close();
+            await reconnected.close();
         }
     });
 });

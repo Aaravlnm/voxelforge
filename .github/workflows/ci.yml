@@ -59,6 +59,7 @@ jobs:
         working-directory: services
         run: cargo test --workspace --locked
       - name: Exercise live services and shared world
+        timeout-minutes: 6
         shell: bash
         run: |
           export JWT_SECRET="$(openssl rand -hex 32)"
@@ -89,7 +90,7 @@ jobs:
           services/target/debug/api-gateway >ci-logs/api-gateway.log 2>&1 &
           pids+=("$!")
           timeout 60 bash -c 'until curl --fail --silent --max-time 2 http://127.0.0.1:8080/ >/dev/null; do sleep 1; done'
-          node --test scripts/smoke-test.mjs
+          timeout --kill-after=10s 150s node --test scripts/smoke-test.mjs
       - name: Stop disposable infrastructure
         if: always()
         run: docker compose down -v

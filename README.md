@@ -187,7 +187,7 @@ Manual smoke tests:
 
 GitHub Actions runs on pull requests to `main`, pushes to `main`, and manual dispatches. The [CI workflow](.github/workflows/ci.yml) builds and tests the Rust workspace against fresh PostgreSQL and Redis containers, applies the SQLx migrations, starts all three services, and runs a live API/WebSocket smoke suite. A separate job checks the Svelte/TypeScript frontend and builds it for production.
 
-The smoke suite creates disposable users, purchases a card, places a world tile, checks inventory and currency persistence, verifies a second client receives the event, and checks world snapshot replay after reconnect. It uses Node.js 24's built-in test runner and WebSocket client; no test-only npm libraries are required.
+The smoke suite creates disposable users, purchases a card, places a world tile, checks inventory and currency persistence, verifies a second client receives the event, and checks world snapshot replay after reconnect. It uses Node.js 24's built-in test runner and WebSocket client; no test-only npm libraries are required. WebSocket tests also require a clean close handshake. CI bounds the entire smoke-test process to 150 seconds, so a leaked connection fails promptly rather than exhausting the job timeout.
 
 With the local services already running **against a disposable database only**, run from the repository root:
 

@@ -53,7 +53,7 @@
             return;
         }
 
-        // 2. Check for canvas (this makes the type error impossible)
+        // 2. Wait for the canvas binding.
         const gameCanvas = canvasEl;
         if (!gameCanvas) {
             return; // This effect will re-run when canvasEl is ready
@@ -63,7 +63,7 @@
         let internalGameClient: GameClient;
         let internalRenderer: VoxelRenderer;
 
-        async function setupGameAndConnect(token: string) {
+        async function setupGameAndConnect(token: string, canvas: HTMLCanvasElement) {
             try {
                 // 3. Fetch all game state
                 const response = await fetch('/api/game-state', {
@@ -82,7 +82,7 @@
                 updateClock(data.world_time);
 
                 // 5. Initialize Renderer & Client (assign to outer vars)
-                renderer = new VoxelRenderer(gameCanvas);
+                renderer = new VoxelRenderer(canvas);
                 gameClient = new GameClient('ws://localhost:8080/ws');
 
                 // Store local references for cleanup
@@ -131,7 +131,7 @@
             }
         }
 
-        setupGameAndConnect(authToken);
+        setupGameAndConnect(authToken, gameCanvas);
 
         // Fetch non-critical data
         fetchCardDefinitions(authToken).then(error => {
