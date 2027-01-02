@@ -1,4 +1,4 @@
-# version: '3.8'
+# Retain the original Compose project name for existing local installations.
 name: terraformer-main
 services:
   postgres:

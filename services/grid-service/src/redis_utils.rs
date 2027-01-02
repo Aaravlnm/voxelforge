@@ -15,7 +15,7 @@ pub fn get_cooldown_key(user_id: &str) -> String {
 pub async fn create_redis_client() -> Result<Client, RedisError> {
     let redis_url = env::var("GRID_REDIS_URL")
         .expect("GRID_REDIS_URL must be set in .env");
-    info!("Connecting to Redis at {}", redis_url);
+    info!("Connecting to Redis");
     let client = Client::open(redis_url)?;
 
     // Test connection

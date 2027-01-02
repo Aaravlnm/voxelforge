@@ -6,7 +6,7 @@ pub const WORLD_TIME_CHANNEL: &str = "world-time-update";
 
 pub async fn create_redis_client() -> Result<RedisClient, RedisError> {
     let url = env::var("REDIS_URL").expect("REDIS_URL must be set in .env");
-    info!("Connecting to Redis at {}", url);
+    info!("Connecting to Redis");
     let client = RedisClient::open(url)?;
     // Test connection
     let mut conn = client.get_multiplexed_async_connection().await?;
