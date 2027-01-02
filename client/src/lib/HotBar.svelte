@@ -43,6 +43,7 @@
                 <button
                         class="hotbar-slot"
                         class:selected={selectedSlot === index}
+                        class:empty={!slot}
                         onclick={() => onSelectSlot(index)}
                         title={slot?.card_type_id ?? 'Empty'}
                         disabled={!slot}

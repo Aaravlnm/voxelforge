@@ -31,7 +31,7 @@
 
     // --- Keyboard accessibility handler (Enter/Space to close) ---
     function handleBackdropKey(e: KeyboardEvent) {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
             onClose();
         }
@@ -53,7 +53,6 @@
             role="dialog"
             aria-modal="true"
             tabindex="-1"
-            onclick={(e) => e.stopPropagation()}
     >
         <button
                 class="close-button"

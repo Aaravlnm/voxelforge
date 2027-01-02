@@ -55,7 +55,7 @@ export class VoxelRenderer {
     // --- NEW --- Group for all placed objects (for collision)
     private placedVoxelsGroup: THREE.Group;
 
-    constructor(private canvas: HTMLCanvasElement | undefined) {
+    constructor(private canvas: HTMLCanvasElement) {
         this.clock = new THREE.Clock();
         
         // --- 1. Scene & Camera ---
@@ -276,10 +276,9 @@ export class VoxelRenderer {
         });
     }
 
-    /** Checks if the playerBox intersects with any world voxels */
-    /** Checks if the playerBox intersects with any world voxels */
+    /** Checks if a player bounding box at the proposed camera position intersects world voxels. */
     private checkVoxelCollisions(checkPos: THREE.Vector3): boolean {
-        const tempBox = this.playerBox.clone().translate(checkPos.sub(this.camera.position));
+        const tempBox = new THREE.Box3().setFromCenterAndSize(checkPos, this.playerSize);
 
         // --- MODIFIED ---
         // We now loop over the group of placed meshes, not the old 'this.voxels' map
@@ -356,9 +355,6 @@ export class VoxelRenderer {
     }
 
     getPlayerFootPosition(): { x: number, y: number, z: number } {
-        if (!this.camera) {
-            return null;
-        }
         // Player's feet are half their height below the camera
         const footPos = this.camera.position.clone().sub(new THREE.Vector3(0, this.playerSize.y / 2, 0));
 
@@ -509,7 +505,7 @@ export class VoxelRenderer {
                 visualX = logicalX + 0.5;
                 visualZ = logicalZ + 0.5;
                 visualY = logicalY - cachedAsset.baseOffsetY;
-            } else if ((hitObject.userData as any).isVoxel) {
+            } else if ((hitObject.userData as any).isVoxel && hitNormal) {
                 // --- ON AN OBJECT ---
                 const objectVisualTopY = (hitObject.userData as any).visualTopY;
 

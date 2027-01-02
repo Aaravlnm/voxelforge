@@ -11,7 +11,7 @@
     import { toastStore } from '$lib/toastStore';
     import type { UnclaimedReward, WorldTime } from '$lib/types';
 
-    import Hotbar from '$lib/Hotbar.svelte';
+    import Hotbar from '$lib/HotBar.svelte';
     import ShopOverlay from '$lib/ShopOverlay.svelte';
     import ClaimButton from '$lib/ClaimButton.svelte';
     import ClaimOverlay from '$lib/ClaimOverlay.svelte';
@@ -54,7 +54,8 @@
         }
 
         // 2. Check for canvas (this makes the type error impossible)
-        if (!canvasEl) {
+        const gameCanvas = canvasEl;
+        if (!gameCanvas) {
             return; // This effect will re-run when canvasEl is ready
         }
 
@@ -81,7 +82,7 @@
                 updateClock(data.world_time);
 
                 // 5. Initialize Renderer & Client (assign to outer vars)
-                renderer = new VoxelRenderer(canvasEl); // This is now safe
+                renderer = new VoxelRenderer(gameCanvas);
                 gameClient = new GameClient('ws://localhost:8080/ws');
 
                 // Store local references for cleanup
@@ -409,20 +410,9 @@
         }
         .top-left { top: 20px; left: 20px; }
         .top-right { top: 20px; right: 20px; }
-        .bottom-left { bottom: 20px; left: 20px; }
         .top-right.locked {
             pointer-events: none;
             opacity: 0.5;
-        }
-        .bottom-left.locked {
-            background: var(--panel-bg);
-            color: var(--color-text-primary);
-            border-color: var(--panel-border);
-            backdrop-filter: var(--panel-blur);
-            -webkit-backdrop-filter: var(--panel-blur);
-        }
-        .bottom-left.locked .panel-button {
-            color: var(--color-text-primary);
         }
         .panel-button {
             display: flex;
@@ -433,9 +423,6 @@
         }
         .panel-button svg {
             stroke: var(--color-ui-text);
-        }
-        .bottom-left.locked .panel-button svg {
-            stroke: var(--color-text-primary);
         }
         .text-left { text-align: left; }
         .text-sm { font-size: 0.875rem; }
